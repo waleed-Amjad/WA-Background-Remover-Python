@@ -25,6 +25,8 @@ The client uses React 19, Vite 6, React Router, Axios, and Tailwind CSS 4. The A
 
 ## Run locally
 
+On Windows, double-click [Open WA Remover.cmd](Open%20WA%20Remover.cmd) after the first-time setup below. It starts the API and Vite in the background, opens your browser once both respond, and reuses the local servers if they are already running. Startup logs are in `.wa-remover/`.
+
 ### Prerequisites
 
 - Node.js 22 or 24 with npm.
@@ -96,7 +98,7 @@ cd client
 npm run dev
 ```
 
-Open `http://localhost:5173/upload` in your browser, or use the URL printed by Vite if it chooses another port. Choose **Remove**, **Replace**, or **Blur**, then select an image and apply the effect. Use **Download PNG** to save the result. The first request may take longer while `rembg` downloads the model, typically to `~/.u2net/`. Express uses `.venv/model-cache` if that directory exists. Set `U2NET_HOME` to choose another cache directory.
+Open [the local upload page](http://localhost:5173/upload), or use the URL printed by Vite if it chooses another port. Choose **Remove**, **Replace**, or **Blur**, then select an image and apply the effect. Use **Download PNG** to save the result. The first request may take longer while `rembg` downloads the model, typically to `~/.u2net/`. Express uses `.venv/model-cache` if that directory exists. Set `U2NET_HOME` to choose another cache directory.
 
 ## API reference
 
@@ -124,3 +126,26 @@ To exercise accounts in the browser, register at `/auth/signup`, sign in at `/au
 | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [`client/src/pages/`](client/src/pages/)                                         | Public pages, signup and login views, and dashboard routes.                      |
 | [`client/src/pages/Frontend/UploadPage/`](client/src/pages/Frontend/UploadPage/) | File selection, sample images, request handling, preview, and download.          |
+| [`client/src/components/`](client/src/components/)                               | Shared navigation, landing sections, image demonstrations, and loaders.          |
+| [`client/src/contexts/`](client/src/contexts/)                                   | Authentication and loading state.                                                |
+| [`server/src/index.js`](server/src/index.js)                                     | Express entry point, MongoDB connection, route registration, and static uploads. |
+| [`server/src/routes/`](server/src/routes/)                                       | Image and account endpoints.                                                     |
+| [`server/src/middleware/`](server/src/middleware/)                               | Upload handling and JWT verification.                                            |
+| [`server/src/models/auth.js`](server/src/models/auth.js)                         | Mongoose account schema.                                                         |
+| [`server/src/remove_bg.py`](server/src/remove_bg.py)                             | Python worker for background removal.                                            |
+| [`server/requirements.txt`](server/requirements.txt)                             | Python dependencies for CPU image processing.                                    |
+| [`server/src/uploads/`](server/src/uploads/)                                     | Storage for original images and generated PNGs.                                  |
+
+## Development and troubleshooting
+
+- **Build and lint.** From `client/`, run `npm run build` for a production build in `dist/`, `npm run preview` to serve it locally, and `npm run lint` for static checks. The server's `npm test` script is a placeholder.
+- **Rollup reports a missing native package.** From the repository root, run `npm --prefix client ci --include=optional` to reinstall the dependencies for your operating system. Rollup, esbuild, and Tailwind use platform-specific optional packages.
+- **Isolate the image worker.** From the repository root with the Python environment active, run `python server/src/remove_bg.py client/src/assets/Images/test1.png no-bg.png`. The worker also accepts an HTTP(S) image URL as its first argument. The browser workflow and image API accept file uploads.
+- **Upload fails.** Try a bundled sample or a JPEG, PNG, or WebP file under 5 MiB. The UI displays a generic error, so check the Express terminal for Python diagnostics and confirm the model cache is writable.
+- **Python executable or module is missing.** Activate the root `.venv`, then run `python -m pip check` to check the installed dependencies. If needed, reinstall them with `python -m pip install -r server/requirements.txt` and restart Express.
+- **The browser cannot reach the API.** Check that Express is running and that `VITE_LINK` matches its host and port. For a static client build, set `VITE_LINK` before building and configure the host to serve `index.html` for React Router paths such as `/upload`.
+- **Account requests fail.** Check whether MongoDB is reachable and whether `MONGOURL` is correct. Express can start listening before the database connects.
+
+## Data handling
+
+Uploaded originals and generated PNGs remain in `server/src/uploads/` until manually removed. Express serves that directory publicly at `/uploads`, so use non-sensitive images when testing. The current server also logs its database URI and uses a hard-coded JWT signing key. Remove connection-string logging, configure a private signing key, restrict upload access, and define retention before using the app with real accounts or images.
